@@ -28,7 +28,7 @@ public class DocumentLibraryItem {
   private String contentHash;
   /** NONE, READING, READ, FAILED. */
   private String extractionState = "NONE";
-  private String extractionLabel = "Not read yet";
+  private String extractionLabel = "Not extracted yet";
   private int needsReview;
   private BigDecimal ocrPct;
   private String templateName;

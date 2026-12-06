@@ -327,9 +327,11 @@ public class DocumentLibraryService {
       final DocumentLibraryRepository.JobLine job = latest.get(line.getId());
       if (job != null) {
         applyJob(item, job);
-        final List<DocumentLibraryRepository.FieldLine> fields =
-            fieldsByJob.getOrDefault(job.getId(), List.of());
-        fill(item, fields, appliedIds, allFields);
+        if (!"SUPERSEDED".equals(job.getStatusCode())) {
+          final List<DocumentLibraryRepository.FieldLine> fields =
+              fieldsByJob.getOrDefault(job.getId(), List.of());
+          fill(item, fields, appliedIds, allFields);
+        }
       }
       byId.put(line.getId(), item);
     }
@@ -343,15 +345,19 @@ public class DocumentLibraryService {
       case "COMPLETED" -> {
         item.setExtractionState("READ");
         item.setExtractionLabel(job.getNeedsReview() != null && job.getNeedsReview() > 0
-            ? job.getNeedsReview() + " to review" : "Read");
+            ? "Extracted, " + job.getNeedsReview() + " to review" : "Extracted");
+      }
+      case "SUPERSEDED" -> {
+        item.setExtractionState("READING");
+        item.setExtractionLabel("Set aside, will be extracted again");
       }
       case "FAILED" -> {
         item.setExtractionState("FAILED");
-        item.setExtractionLabel("Could not be read");
+        item.setExtractionLabel("Extraction failed");
       }
       default -> {
         item.setExtractionState("READING");
-        item.setExtractionLabel("Being read");
+        item.setExtractionLabel("Extracting");
       }
     }
     item.setNeedsReview(job.getNeedsReview() == null ? 0 : job.getNeedsReview());

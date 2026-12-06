@@ -82,7 +82,15 @@ public class DocumentKeyValueSync {
     final Long documentId = job.getStagedDocument().getId();
     final ExtractionJob newest = jobRepository
         .findFirstByStagedDocument_IdOrderByIdDesc(documentId).orElse(job);
-    if (!newest.getId().equals(job.getId()) || !completed(job)) {
+    if (!newest.getId().equals(job.getId())) {
+      return;
+    }
+    if (superseded(job)) {
+      // Declined or sent to be read again: the old values no longer describe the document.
+      repository.deleteAllFor(documentId);
+      return;
+    }
+    if (!completed(job)) {
       return;
     }
     final List<DocumentKeyValue> rows = new ArrayList<>();
@@ -111,6 +119,11 @@ public class DocumentKeyValueSync {
     }
     repository.deleteAllFor(documentId);
     repository.saveAll(rows);
+  }
+
+  private static boolean superseded(final ExtractionJob job) {
+    return job.getStatus() != null
+        && ExtractionStore.JOB_SUPERSEDED.equals(job.getStatus().getCode());
   }
 
   private static boolean completed(final ExtractionJob job) {
