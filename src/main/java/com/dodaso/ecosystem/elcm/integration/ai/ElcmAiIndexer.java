@@ -87,8 +87,18 @@ public class ElcmAiIndexer {
 
     /** A staged document was extracted; its file is indexed. The bytes are the ones just extracted. */
     public void stagedDocumentExtracted(final Long stagedDocumentId, final String fileName, final byte[] content) {
+        stagedDocumentExtracted(stagedDocumentId, fileName, content, null);
+    }
+
+    /**
+     * Same, with the text the extractor read (Docling, OCR included). When there is text it is sent instead of the
+     * file, so scanned PDFs are indexed; without text the file bytes are sent as before.
+     */
+    public void stagedDocumentExtracted(final Long stagedDocumentId, final String fileName, final byte[] content,
+                                        final String documentText) {
         submitAfterCommit("staged document " + stagedDocumentId, () -> {
-            final AiIndexDTO dto = readOnly.execute(status -> stagedDocumentIndex(stagedDocumentId, fileName, content));
+            final AiIndexDTO dto = readOnly.execute(
+                status -> stagedDocumentIndex(stagedDocumentId, fileName, content, documentText));
             if (dto != null) {
                 post(INDEX_PATH, container(dto, null));
             }
@@ -118,15 +128,21 @@ public class ElcmAiIndexer {
     }
 
     AiIndexDTO stagedDocumentIndex(final Long stagedDocumentId, final String fileName, final byte[] content) {
+        return stagedDocumentIndex(stagedDocumentId, fileName, content, null);
+    }
+
+    AiIndexDTO stagedDocumentIndex(final Long stagedDocumentId, final String fileName, final byte[] content,
+                                   final String documentText) {
+        final boolean hasText = documentText != null && !documentText.isBlank();
         final StagedDocument doc = stagedDocumentRepository.findById(stagedDocumentId).orElse(null);
-        if (doc == null || doc.getDeletedAt() != null || doc.getWorkspace() == null || content == null
-                || content.length == 0) {
+        if (doc == null || doc.getDeletedAt() != null || doc.getWorkspace() == null
+                || (!hasText && (content == null || content.length == 0))) {
             log.info("AI-INDEX skipped staged document {}: missing, deleted, no workspace or no content",
                 stagedDocumentId);
             return null;
         }
         final ContractRecord record = recordOf(doc);
-        return AiIndexDTO.builder()
+        final AiIndexDTO.AiIndexDTOBuilder builder = AiIndexDTO.builder()
             .appCode(AppCodeEnum.ELCM.name())
             .scopeId(doc.getWorkspace().getId())
             .sourceType(ElcmSourceTypeEnum.STAGED_DOCUMENT.getSourceType())
@@ -135,9 +151,13 @@ public class ElcmAiIndexer {
             .ownerId(record != null ? record.getId() : doc.getId())
             .title(fileName)
             .fileName(fileName)
-            .fileBytes(content)
-            .sourceUpdatedAt(Instant.now())
-            .build();
+            .sourceUpdatedAt(Instant.now());
+        if (hasText) {
+            builder.text(documentText);
+        } else {
+            builder.fileBytes(content);
+        }
+        return builder.build();
     }
 
     /** The record a document belongs to: its own target, else its package's. */

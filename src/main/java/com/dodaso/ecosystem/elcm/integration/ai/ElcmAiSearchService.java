@@ -39,7 +39,7 @@ public class ElcmAiSearchService {
 
     static final String SEARCH_PATH = "/aiSearchController/searchScoped";
     static final int MAX_QUERY_CHARS = 500;
-    private static final int SNIPPET_CHARS = 300;
+    private static final int SNIPPET_CHARS = 600;
 
     private final RESTServiceClient restServiceClient;
     private final WorkspaceService workspaceService;

@@ -191,7 +191,9 @@ public class ExtractionWorker {
                     () -> stopped(submissionId));
                 store.saveResult(ticket.jobId(), submissionId, result);
                 // ADDED 2026-10-28 -- AI search; runs in the background and never fails extraction
-                aiIndexer.stagedDocumentExtracted(ticket.stagedDocumentId(), file.getFileName(), content);
+                // ADDED 2026-12 -- the extractor's text is sent so scanned PDFs are indexed; the file is the fallback
+                aiIndexer.stagedDocumentExtracted(ticket.stagedDocumentId(), file.getFileName(), content,
+                    result.documentTextOrEmpty());
                 return true;
             } catch (final ExtractorCancelledException e) {
                 // ADDED 2026-10-18 -- the package was stopped while the extractor was reading.
